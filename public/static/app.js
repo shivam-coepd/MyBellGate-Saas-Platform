@@ -180,7 +180,8 @@ async function doLogin(e) {
     localStorage.setItem('gh_token', data.token);
     localStorage.setItem('gh_user', JSON.stringify(data.user));
     Toast.success('Welcome back!', `Signed in as ${data.user.name}`);
-    renderApp();
+    if (data.user.role === 'superadmin') renderSuperAdminApp();
+    else renderApp();
   } catch (err) {
     Toast.error('Login Failed', err.message);
     btn.disabled = false;
@@ -192,13 +193,15 @@ function doLogout() {
   API.post('/auth/logout', {}).catch(() => {});
   State.token = null;
   State.user = null;
+  State.saPage = null;
   localStorage.removeItem('gh_token');
   localStorage.removeItem('gh_user');
-  renderLogin();
+  renderLanding(); // Go back to landing page on logout
 }
 
 function setDemoCredentials(role) {
   const creds = {
+    superadmin: { email: 'superadmin@societyos.com', password: 'super@123' },
     admin: { email: 'admin@greenwood.com', password: 'admin123' },
     guard: { email: 'guard@greenwood.com', password: 'guard123' },
     resident: { email: 'priya@greenwood.com', password: 'resident123' }
@@ -211,6 +214,7 @@ function setDemoCredentials(role) {
 
 function updateDemoHint(role) {
   const hints = {
+    superadmin: { email: 'superadmin@societyos.com', pass: 'super@123', label: '👑 Super Admin — Manage all societies' },
     admin: { email: 'admin@greenwood.com', pass: 'admin123', label: 'Admin Access — Full control' },
     guard: { email: 'guard@greenwood.com', pass: 'guard123', label: 'Guard Access — Security panel' },
     resident: { email: 'priya@greenwood.com', pass: 'resident123', label: 'Resident — Flat A-101' }
@@ -223,25 +227,31 @@ function updateDemoHint(role) {
 
 // ============ RENDER LOGIN ============
 function renderLogin() {
+  document.title = 'Sign In — SocietyOS';
   document.body.innerHTML = `
     <div class="login-page">
       <div class="login-hero">
-        <div class="login-brand">
-          <div class="login-brand-icon"><i class="fa-solid fa-building"></i></div>
+        <div class="login-brand" style="cursor:pointer" onclick="renderLanding()">
+          <div class="login-brand-icon"><i class="fa-solid fa-building-shield"></i></div>
           <div class="login-brand-text">
-            <h2>Greenwood Heights</h2>
-            <p>Society Management Portal</p>
+            <h2>SocietyOS</h2>
+            <p>Smart Society Platform</p>
           </div>
         </div>
         <div class="login-hero-content">
           <h1>Smarter Living,<br>Better Community</h1>
-          <p>A complete platform for managing your residential society — visitors, complaints, billing, notices and more — all in one place.</p>
+          <p>A complete platform for managing your residential society — visitors, complaints, billing, notices and security — all in one place.</p>
         </div>
         <div class="login-features">
           <div class="login-feature-item"><div class="login-feature-icon"><i class="fa-solid fa-shield-check"></i></div><span>Visitor Management & Security</span></div>
           <div class="login-feature-item"><div class="login-feature-icon"><i class="fa-solid fa-file-invoice-dollar"></i></div><span>Maintenance Billing & Payments</span></div>
           <div class="login-feature-item"><div class="login-feature-icon"><i class="fa-solid fa-headset"></i></div><span>Complaint Helpdesk & Tracking</span></div>
           <div class="login-feature-item"><div class="login-feature-icon"><i class="fa-solid fa-bell"></i></div><span>Notice Board & Announcements</span></div>
+        </div>
+        <div style="margin-top:auto;padding-top:32px">
+          <button onclick="renderLanding()" style="background:rgba(255,255,255,0.1);border:1px solid rgba(255,255,255,0.2);color:rgba(255,255,255,0.75);padding:8px 18px;border-radius:8px;font-size:13px;cursor:pointer;display:flex;align-items:center;gap:7px;transition:all 0.2s">
+            <i class="fa-solid fa-arrow-left"></i> Back to Home
+          </button>
         </div>
       </div>
       <div class="login-form-panel">
@@ -250,7 +260,11 @@ function renderLogin() {
             <h2>Sign In</h2>
             <p>Access your society portal with your credentials</p>
           </div>
-          <div class="role-selector">
+          <div class="role-selector" style="grid-template-columns:repeat(4,1fr)">
+            <div class="role-option" style="border-color:rgba(239,68,68,0.3);background:rgba(239,68,68,0.04)" data-role="superadmin" onclick="setDemoCredentials('superadmin')" title="Super Admin">
+              <span class="role-option-icon" style="background:rgba(239,68,68,0.1);color:#ef4444"><i class="fa-solid fa-crown"></i></span>
+              <span style="font-size:11px">Super&nbsp;Admin</span>
+            </div>
             <div class="role-option role-option-admin active" data-role="admin" onclick="setDemoCredentials('admin')">
               <span class="role-option-icon"><i class="fa-solid fa-user-shield"></i></span>
               <span>Admin</span>
@@ -268,32 +282,40 @@ function renderLogin() {
             <p>Admin Access — Full control</p>
             <span>admin@greenwood.com / admin123</span>
           </div>
-          <form onsubmit="doLogin(event)">
+          <form onsubmit="doLogin(event)" autocomplete="on">
             <div class="form-group">
               <label class="form-label">Email Address <span class="required">*</span></label>
               <div class="input-wrapper">
                 <i class="fa-solid fa-envelope input-icon"></i>
-                <input type="email" id="login-email" class="form-input with-icon" placeholder="you@example.com" value="admin@greenwood.com" required>
+                <input type="email" id="login-email" class="form-input with-icon" placeholder="you@example.com" value="admin@greenwood.com" required autocomplete="email">
               </div>
             </div>
             <div class="form-group">
               <label class="form-label">Password <span class="required">*</span></label>
               <div class="input-wrapper">
                 <i class="fa-solid fa-lock input-icon"></i>
-                <input type="password" id="login-password" class="form-input with-icon" placeholder="Enter password" value="admin123" required>
+                <input type="password" id="login-password" class="form-input with-icon" placeholder="Enter password" value="admin123" required autocomplete="current-password">
               </div>
             </div>
             <button type="submit" id="login-btn" class="btn btn-primary btn-full btn-lg" style="margin-top:8px">
               <i class="fa-solid fa-arrow-right-to-bracket"></i> Sign In
             </button>
           </form>
-          <p style="text-align:center;margin-top:20px;font-size:12px;color:var(--gray-400)">
-            Greenwood Heights CHS Ltd · Powered by SocietyOS v2.0
+          <div style="text-align:center;margin-top:18px">
+            <button onclick="renderLanding()" style="background:none;border:none;color:var(--primary-500);font-size:13px;cursor:pointer;font-weight:500">
+              <i class="fa-solid fa-arrow-left"></i> Back to Homepage
+            </button>
+          </div>
+          <p style="text-align:center;margin-top:14px;font-size:11px;color:var(--gray-400)">
+            Powered by SocietyOS v2.0 · Made in India
           </p>
         </div>
       </div>
     </div>
     <div id="toast-container"></div>`;
+
+  // Highlight the admin role as default
+  setDemoCredentials('admin');
 }
 
 // ============ RENDER MAIN APP ============
@@ -337,7 +359,7 @@ function renderApp() {
           <div class="topbar-left">
             <div class="menu-toggle" onclick="toggleMobileSidebar()"><i class="fa-solid fa-bars"></i></div>
             <div class="breadcrumb">
-              <span class="breadcrumb-item">Greenwood Heights</span>
+              <span class="breadcrumb-item">${State.user.societyName || 'SocietyOS'}</span>
               <span class="breadcrumb-sep"><i class="fa-solid fa-chevron-right"></i></span>
               <span class="breadcrumb-item active" id="breadcrumb-current">Dashboard</span>
             </div>
@@ -2120,15 +2142,1606 @@ function init() {
     API.get('/auth/me').then(user => {
       State.user = user;
       localStorage.setItem('gh_user', JSON.stringify(user));
-      renderApp();
+      if (user.role === 'superadmin') renderSuperAdminApp();
+      else renderApp();
     }).catch(() => {
       localStorage.removeItem('gh_token');
       localStorage.removeItem('gh_user');
-      renderLogin();
+      renderLanding(); // Show landing page instead of login
     });
   } else {
-    renderLogin();
+    renderLanding(); // Always start at landing page
   }
+}
+
+// ============================================================
+// LANDING PAGE
+// ============================================================
+
+function renderLanding() {
+  document.title = 'SocietyOS — Smart Society Management Platform';
+  document.body.innerHTML = `
+  <div class="landing-page" id="landing-page">
+
+    <!-- NAV -->
+    <nav class="landing-nav" id="landing-nav">
+      <div class="landing-nav-brand" onclick="scrollToSection('hero')">
+        <div class="landing-nav-brand-icon"><i class="fa-solid fa-building-shield"></i></div>
+        <span>SocietyOS</span>
+      </div>
+      <div class="landing-nav-links">
+        <div class="landing-nav-link" onclick="scrollToSection('features')">Features</div>
+        <div class="landing-nav-link" onclick="scrollToSection('how-it-works')">How it Works</div>
+        <div class="landing-nav-link" onclick="scrollToSection('register')">Register Society</div>
+        <div class="landing-nav-link" onclick="scrollToSection('pricing')">Pricing</div>
+      </div>
+      <div class="landing-nav-actions">
+        <button class="nav-btn-login" onclick="renderLogin()"><i class="fa-solid fa-arrow-right-to-bracket"></i> Sign In</button>
+        <button class="nav-btn-cta" onclick="scrollToSection('register')"><i class="fa-solid fa-rocket"></i> Get Started Free</button>
+      </div>
+    </nav>
+
+    <!-- HERO -->
+    <section class="hero-section" id="hero">
+      <div class="hero-container">
+        <div class="hero-left">
+          <div class="hero-badge">
+            <span class="hero-badge-dot"></span>
+            Trusted by 500+ Societies across India
+          </div>
+          <h1 class="hero-title">
+            The <span class="hero-title-accent">Smartest Way</span> to
+            Manage Your Society
+          </h1>
+          <p class="hero-subtitle">
+            All-in-one platform for residential societies — visitor management,
+            maintenance billing, complaints, notices and security — all in one
+            beautiful dashboard.
+          </p>
+          <div class="hero-actions">
+            <button class="hero-btn-primary" onclick="scrollToSection('register')">
+              <i class="fa-solid fa-rocket"></i> Register Your Society
+            </button>
+            <button class="hero-btn-secondary" onclick="renderLogin()">
+              <i class="fa-solid fa-play-circle"></i> View Demo
+            </button>
+          </div>
+          <div class="hero-trust">
+            <div class="hero-trust-avatars">
+              <div class="hero-trust-avatar" style="background:linear-gradient(135deg,#6366f1,#818cf8)">RS</div>
+              <div class="hero-trust-avatar" style="background:linear-gradient(135deg,#22c55e,#16a34a)">PM</div>
+              <div class="hero-trust-avatar" style="background:linear-gradient(135deg,#f97316,#ea580c)">AK</div>
+              <div class="hero-trust-avatar" style="background:linear-gradient(135deg,#ec4899,#be185d)">SR</div>
+              <div class="hero-trust-avatar" style="background:linear-gradient(135deg,#14b8a6,#0d9488)">VN</div>
+            </div>
+            <div class="hero-trust-text"><strong>12,000+ residents</strong> managed daily</div>
+          </div>
+        </div>
+        <div class="hero-preview">
+          <!-- Mock Dashboard Preview -->
+          <div class="hero-preview-card">
+            <div class="hero-preview-topbar">
+              <div class="hero-preview-dot"></div>
+              <div class="hero-preview-dot"></div>
+              <div class="hero-preview-dot"></div>
+              <div class="hero-preview-url">app.societyos.com/dashboard</div>
+            </div>
+            <div class="hero-preview-body">
+              <div class="hero-preview-header">
+                <div class="hero-preview-title">🏠 Greenwood Heights Dashboard</div>
+                <div class="hero-preview-badge">● Live</div>
+              </div>
+              <div class="hero-preview-stats">
+                <div class="hero-stat-mini">
+                  <div class="hero-stat-mini-label">Total Residents</div>
+                  <div class="hero-stat-mini-value">248</div>
+                  <div class="hero-stat-mini-sub">↑ 3 new this month</div>
+                </div>
+                <div class="hero-stat-mini">
+                  <div class="hero-stat-mini-label">Today's Visitors</div>
+                  <div class="hero-stat-mini-value">14</div>
+                  <div class="hero-stat-mini-sub">2 pending approval</div>
+                </div>
+                <div class="hero-stat-mini">
+                  <div class="hero-stat-mini-label">Revenue Collected</div>
+                  <div class="hero-stat-mini-value">₹1.8L</div>
+                  <div class="hero-stat-mini-sub">↑ 94% collection rate</div>
+                </div>
+                <div class="hero-stat-mini">
+                  <div class="hero-stat-mini-label">Open Complaints</div>
+                  <div class="hero-stat-mini-value">3</div>
+                  <div class="hero-stat-mini-sub">↓ Down from 7</div>
+                </div>
+              </div>
+              <div class="hero-preview-list">
+                <div class="hero-preview-row">
+                  <div class="hero-preview-row-avatar" style="background:linear-gradient(135deg,#6366f1,#818cf8)">SG</div>
+                  <div class="hero-preview-row-name">Suresh Gupta · A-101</div>
+                  <span class="hero-preview-row-badge preview-green">Approved</span>
+                </div>
+                <div class="hero-preview-row">
+                  <div class="hero-preview-row-avatar" style="background:linear-gradient(135deg,#f97316,#ea580c)">RJ</div>
+                  <div class="hero-preview-row-name">Ramesh Joshi · A-201</div>
+                  <span class="hero-preview-row-badge preview-orange">Pending</span>
+                </div>
+                <div class="hero-preview-row">
+                  <div class="hero-preview-row-avatar" style="background:linear-gradient(135deg,#22c55e,#16a34a)">AD</div>
+                  <div class="hero-preview-row-name">Anita Desai · B-102</div>
+                  <span class="hero-preview-row-badge preview-blue">Exited</span>
+                </div>
+              </div>
+            </div>
+          </div>
+          <!-- Floating cards -->
+          <div class="hero-float-card float-card-top">
+            <div class="float-icon float-icon-green"><i class="fa-solid fa-circle-check"></i></div>
+            <div>
+              <div class="float-card-text">Bill Paid ✓</div>
+              <div class="float-card-sub">₹3,500 · Flat B-201</div>
+            </div>
+          </div>
+          <div class="hero-float-card float-card-bottom">
+            <div class="float-icon float-icon-indigo"><i class="fa-solid fa-bell"></i></div>
+            <div>
+              <div class="float-card-text">New Notice</div>
+              <div class="float-card-sub">AGM on 28th April</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- LOGO MARQUEE -->
+    <div class="logos-section">
+      <div class="logos-label">Trusted by societies in cities across India</div>
+      <div class="logos-track" id="logos-track">
+        <span class="logo-item"><i class="fa-solid fa-building"></i> Greenwood Heights · Navi Mumbai</span>
+        <span class="logo-item"><i class="fa-solid fa-building"></i> Sunrise Valley · Pune</span>
+        <span class="logo-item"><i class="fa-solid fa-building"></i> Park View Residency · Bengaluru</span>
+        <span class="logo-item"><i class="fa-solid fa-building"></i> Blue Bell Towers · Kolkata</span>
+        <span class="logo-item"><i class="fa-solid fa-building"></i> Silver Oak Enclave · Gurgaon</span>
+        <span class="logo-item"><i class="fa-solid fa-building"></i> Lotus Garden · Ahmedabad</span>
+        <span class="logo-item"><i class="fa-solid fa-building"></i> Royal Palms · Mumbai</span>
+        <span class="logo-item"><i class="fa-solid fa-building"></i> Palm Heights · Chennai</span>
+        <span class="logo-item"><i class="fa-solid fa-building"></i> Greenwood Heights · Navi Mumbai</span>
+        <span class="logo-item"><i class="fa-solid fa-building"></i> Sunrise Valley · Pune</span>
+        <span class="logo-item"><i class="fa-solid fa-building"></i> Park View Residency · Bengaluru</span>
+        <span class="logo-item"><i class="fa-solid fa-building"></i> Blue Bell Towers · Kolkata</span>
+        <span class="logo-item"><i class="fa-solid fa-building"></i> Silver Oak Enclave · Gurgaon</span>
+        <span class="logo-item"><i class="fa-solid fa-building"></i> Lotus Garden · Ahmedabad</span>
+        <span class="logo-item"><i class="fa-solid fa-building"></i> Royal Palms · Mumbai</span>
+        <span class="logo-item"><i class="fa-solid fa-building"></i> Palm Heights · Chennai</span>
+      </div>
+    </div>
+
+    <!-- FEATURES -->
+    <section id="features">
+      <div class="features-section">
+        <div class="section-header">
+          <div class="section-label">Features</div>
+          <h2 class="section-title">Everything Your Society Needs</h2>
+          <p class="section-subtitle">From visitor logs to billing — SocietyOS brings all management tasks under one powerful, easy-to-use platform.</p>
+        </div>
+        <div class="features-grid">
+          <div class="feature-card">
+            <div class="feature-icon-wrap feature-icon-indigo"><i class="fa-solid fa-users-viewfinder"></i></div>
+            <div class="feature-card-title">Visitor Management</div>
+            <div class="feature-card-desc">Smart visitor logging with real-time resident approval, entry/exit tracking, QR-based check-in, and full visitor history for every flat.</div>
+            <div class="feature-tags">
+              <span class="feature-tag">QR Entry</span>
+              <span class="feature-tag">Approval Workflow</span>
+              <span class="feature-tag">Pre-Approve</span>
+            </div>
+          </div>
+          <div class="feature-card">
+            <div class="feature-icon-wrap feature-icon-green"><i class="fa-solid fa-file-invoice-dollar"></i></div>
+            <div class="feature-card-title">Maintenance Billing</div>
+            <div class="feature-card-desc">Auto-generate monthly maintenance bills, send payment reminders, track dues, record online payments and export statements as PDF.</div>
+            <div class="feature-tags">
+              <span class="feature-tag">Auto Bills</span>
+              <span class="feature-tag">UPI/Net Banking</span>
+              <span class="feature-tag">PDF Export</span>
+            </div>
+          </div>
+          <div class="feature-card">
+            <div class="feature-icon-wrap feature-icon-orange"><i class="fa-solid fa-headset"></i></div>
+            <div class="feature-card-title">Complaint Helpdesk</div>
+            <div class="feature-card-desc">Residents raise complaints by category — plumbing, electrical, lift, security. Track status, add comments and get resolution timelines.</div>
+            <div class="feature-tags">
+              <span class="feature-tag">8 Categories</span>
+              <span class="feature-tag">Priority Levels</span>
+              <span class="feature-tag">Comment Thread</span>
+            </div>
+          </div>
+          <div class="feature-card">
+            <div class="feature-icon-wrap feature-icon-blue"><i class="fa-solid fa-bullhorn"></i></div>
+            <div class="feature-card-title">Digital Notice Board</div>
+            <div class="feature-card-desc">Post notices for AGMs, events, water supply cuts and emergencies. Residents acknowledge notices and get push/WhatsApp alerts instantly.</div>
+            <div class="feature-tags">
+              <span class="feature-tag">5 Categories</span>
+              <span class="feature-tag">Acknowledgement</span>
+              <span class="feature-tag">Priority Tags</span>
+            </div>
+          </div>
+          <div class="feature-card">
+            <div class="feature-icon-wrap feature-icon-red"><i class="fa-solid fa-shield-halved"></i></div>
+            <div class="feature-card-title">Security Dashboard</div>
+            <div class="feature-card-desc">Dedicated guard panel for logging visitors, managing gate entries, viewing pending approvals and maintaining a real-time gate log.</div>
+            <div class="feature-tags">
+              <span class="feature-tag">Guard App</span>
+              <span class="feature-tag">Gate Log</span>
+              <span class="feature-tag">Live Status</span>
+            </div>
+          </div>
+          <div class="feature-card">
+            <div class="feature-icon-wrap feature-icon-purple"><i class="fa-solid fa-chart-pie"></i></div>
+            <div class="feature-card-title">Admin Analytics</div>
+            <div class="feature-card-desc">Beautiful charts for visitor traffic, complaint categories, billing collection rates and occupancy. Export reports as CSV or PDF anytime.</div>
+            <div class="feature-tags">
+              <span class="feature-tag">Charts</span>
+              <span class="feature-tag">CSV/PDF Export</span>
+              <span class="feature-tag">Role-Based</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- HOW IT WORKS -->
+    <section id="how-it-works">
+      <div class="how-section">
+        <div class="how-container">
+          <div class="section-header">
+            <div class="section-label">How It Works</div>
+            <h2 class="section-title">Get Your Society Online in 4 Steps</h2>
+            <p class="section-subtitle">Simple onboarding designed specifically for Indian housing societies — no tech expertise needed.</p>
+          </div>
+          <div class="how-steps">
+            <div class="how-step">
+              <div class="how-step-num">1</div>
+              <div class="how-step-title">Register Society</div>
+              <div class="how-step-desc">Fill the registration form with your society details. Takes less than 5 minutes.</div>
+            </div>
+            <div class="how-step">
+              <div class="how-step-num">2</div>
+              <div class="how-step-title">Verification</div>
+              <div class="how-step-desc">Our team verifies your society documents and contact details within 24 hours.</div>
+            </div>
+            <div class="how-step">
+              <div class="how-step-num">3</div>
+              <div class="how-step-title">Get Your Code</div>
+              <div class="how-step-desc">Receive your unique Society Code, Admin login, and invite link for residents.</div>
+            </div>
+            <div class="how-step">
+              <div class="how-step-num">4</div>
+              <div class="how-step-title">Go Live!</div>
+              <div class="how-step-desc">Add residents, assign guards, and start managing your society from Day 1.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- STATS BANNER -->
+    <div class="stats-banner">
+      <div class="stats-banner-container">
+        <div class="stats-banner-item">
+          <div class="stats-banner-num">500+</div>
+          <div class="stats-banner-label">Societies Onboarded</div>
+        </div>
+        <div class="stats-banner-item">
+          <div class="stats-banner-num">12K+</div>
+          <div class="stats-banner-label">Active Residents</div>
+        </div>
+        <div class="stats-banner-item">
+          <div class="stats-banner-num">2.4L+</div>
+          <div class="stats-banner-label">Visitors Managed</div>
+        </div>
+        <div class="stats-banner-item">
+          <div class="stats-banner-num">₹18Cr+</div>
+          <div class="stats-banner-label">Billing Processed</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SOCIETY REGISTRATION SECTION -->
+    <section id="register">
+      <div class="register-section">
+        <div class="register-container">
+          <div class="register-grid">
+            <div class="register-left">
+              <div class="section-header">
+                <div class="section-label">Society Registration</div>
+                <h2 class="section-title">Register Your Society Today</h2>
+                <p class="section-subtitle">Join 500+ societies already managing smarter. Our 7-step verification ensures only genuine societies are onboarded.</p>
+              </div>
+              <div class="register-steps-list">
+                <div class="register-step-item active-step">
+                  <div class="register-step-num">1</div>
+                  <div class="register-step-content">
+                    <div class="register-step-title">Fill Registration Form</div>
+                    <div class="register-step-desc">Web landing page — Society Committee submits basic details</div>
+                  </div>
+                </div>
+                <div class="register-step-item">
+                  <div class="register-step-num">2</div>
+                  <div class="register-step-content">
+                    <div class="register-step-title">Lead Creation</div>
+                    <div class="register-step-desc">Backend stores the request in database as a new lead</div>
+                  </div>
+                </div>
+                <div class="register-step-item">
+                  <div class="register-step-num">3</div>
+                  <div class="register-step-content">
+                    <div class="register-step-title">Team Verification</div>
+                    <div class="register-step-desc">Super Admin panel — team manually reviews to prevent fake registrations</div>
+                  </div>
+                </div>
+                <div class="register-step-item">
+                  <div class="register-step-num">4</div>
+                  <div class="register-step-content">
+                    <div class="register-step-title">Society Creation</div>
+                    <div class="register-step-desc">Super Admin creates the official society record in the system</div>
+                  </div>
+                </div>
+                <div class="register-step-item">
+                  <div class="register-step-num">5</div>
+                  <div class="register-step-content">
+                    <div class="register-step-title">Society Code Generated</div>
+                    <div class="register-step-desc">Backend auto-generates a unique Society Code/Invite Link</div>
+                  </div>
+                </div>
+                <div class="register-step-item">
+                  <div class="register-step-num">6</div>
+                  <div class="register-step-content">
+                    <div class="register-step-title">Create Society Admin</div>
+                    <div class="register-step-desc">Super Admin assigns admin credentials for the committee</div>
+                  </div>
+                </div>
+                <div class="register-step-item">
+                  <div class="register-step-num">7</div>
+                  <div class="register-step-content">
+                    <div class="register-step-title">Access Shared</div>
+                    <div class="register-step-desc">Login details & Society Code sent via Email/SMS/WhatsApp</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="register-right">
+              <div class="register-form-card" id="register-form-card">
+                <div class="register-form-header">
+                  <h3><i class="fa-solid fa-building-circle-check"></i> Register Your Society</h3>
+                  <p>Free to get started — no credit card required</p>
+                </div>
+                <div class="register-form-body" id="register-form-body">
+                  <form onsubmit="submitSocietyRegistration(event)">
+                    <div class="form-group">
+                      <label class="form-label">Society Name <span style="color:var(--red-500)">*</span></label>
+                      <input type="text" class="form-input" id="reg-society-name" placeholder="e.g. Greenwood Heights CHS" required>
+                    </div>
+                    <div class="form-row-2">
+                      <div class="form-group">
+                        <label class="form-label">City <span style="color:var(--red-500)">*</span></label>
+                        <input type="text" class="form-input" id="reg-city" placeholder="e.g. Mumbai" required>
+                      </div>
+                      <div class="form-group">
+                        <label class="form-label">State</label>
+                        <input type="text" class="form-input" id="reg-state" placeholder="e.g. Maharashtra">
+                      </div>
+                    </div>
+                    <div class="form-group">
+                      <label class="form-label">Address</label>
+                      <input type="text" class="form-input" id="reg-address" placeholder="Street, Sector, Locality">
+                    </div>
+                    <div class="form-row-2">
+                      <div class="form-group">
+                        <label class="form-label">No. of Towers</label>
+                        <input type="number" class="form-input" id="reg-towers" placeholder="e.g. 3" min="1" value="1">
+                      </div>
+                      <div class="form-group">
+                        <label class="form-label">Total Flats</label>
+                        <input type="number" class="form-input" id="reg-flats" placeholder="e.g. 120" min="1" value="50">
+                      </div>
+                    </div>
+                    <div class="form-group">
+                      <label class="form-label">Contact Name (Committee/Admin) <span style="color:var(--red-500)">*</span></label>
+                      <input type="text" class="form-input" id="reg-contact-name" placeholder="Full Name" required>
+                    </div>
+                    <div class="form-row-2">
+                      <div class="form-group">
+                        <label class="form-label">Email <span style="color:var(--red-500)">*</span></label>
+                        <input type="email" class="form-input" id="reg-email" placeholder="admin@society.com" required>
+                      </div>
+                      <div class="form-group">
+                        <label class="form-label">Phone <span style="color:var(--red-500)">*</span></label>
+                        <input type="tel" class="form-input" id="reg-phone" placeholder="10-digit mobile" required>
+                      </div>
+                    </div>
+                    <div class="form-row-2">
+                      <div class="form-group">
+                        <label class="form-label">GST Number (optional)</label>
+                        <input type="text" class="form-input" id="reg-gst" placeholder="22AAAAA0000A1Z5">
+                      </div>
+                      <div class="form-group">
+                        <label class="form-label">PAN (optional)</label>
+                        <input type="text" class="form-input" id="reg-pan" placeholder="AAAAA9999A">
+                      </div>
+                    </div>
+                    <div class="form-group">
+                      <label class="form-label">Message (optional)</label>
+                      <textarea class="form-input" id="reg-message" rows="2" placeholder="Anything you'd like to share about your society..."></textarea>
+                    </div>
+                    <button type="submit" class="register-submit-btn" id="reg-submit-btn">
+                      <i class="fa-solid fa-paper-plane"></i> Submit Registration
+                    </button>
+                  </form>
+                  <p style="text-align:center;font-size:11px;color:var(--gray-400);margin-top:12px">
+                    <i class="fa-solid fa-lock"></i> Your data is secure. We never share your information.
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- PRICING -->
+    <section id="pricing">
+      <div class="pricing-section">
+        <div class="pricing-container">
+          <div class="section-header">
+            <div class="section-label">Pricing</div>
+            <h2 class="section-title">Simple, Transparent Pricing</h2>
+            <p class="section-subtitle">Choose the plan that fits your society. All plans include a 30-day free trial.</p>
+          </div>
+          <div class="pricing-grid">
+            <div class="pricing-card">
+              <div class="pricing-plan-name">Starter</div>
+              <div class="pricing-price">
+                <span class="pricing-currency">₹</span>
+                <span class="pricing-amount">999</span>
+              </div>
+              <div class="pricing-period">per month · upto 50 flats</div>
+              <div class="pricing-desc">Perfect for small societies getting started</div>
+              <div class="pricing-divider"></div>
+              <ul class="pricing-features">
+                <li class="pricing-feature-item"><i class="fa-solid fa-check-circle"></i> Visitor Management</li>
+                <li class="pricing-feature-item"><i class="fa-solid fa-check-circle"></i> Basic Billing</li>
+                <li class="pricing-feature-item"><i class="fa-solid fa-check-circle"></i> Notice Board</li>
+                <li class="pricing-feature-item"><i class="fa-solid fa-check-circle"></i> Complaint Helpdesk</li>
+                <li class="pricing-feature-item disabled"><i class="fa-solid fa-xmark-circle"></i> Analytics & Reports</li>
+                <li class="pricing-feature-item disabled"><i class="fa-solid fa-xmark-circle"></i> WhatsApp Notifications</li>
+                <li class="pricing-feature-item disabled"><i class="fa-solid fa-xmark-circle"></i> QR Visitor Entry</li>
+              </ul>
+              <button class="pricing-cta pricing-cta-outline" onclick="scrollToSection('register')">Get Started Free</button>
+            </div>
+            <div class="pricing-card pricing-featured">
+              <div class="pricing-popular-badge">⚡ Most Popular</div>
+              <div class="pricing-plan-name">Professional</div>
+              <div class="pricing-price">
+                <span class="pricing-currency">₹</span>
+                <span class="pricing-amount">2,499</span>
+              </div>
+              <div class="pricing-period">per month · upto 200 flats</div>
+              <div class="pricing-desc">For mid-size societies that want full control</div>
+              <div class="pricing-divider"></div>
+              <ul class="pricing-features">
+                <li class="pricing-feature-item"><i class="fa-solid fa-check-circle"></i> Everything in Starter</li>
+                <li class="pricing-feature-item"><i class="fa-solid fa-check-circle"></i> Advanced Analytics</li>
+                <li class="pricing-feature-item"><i class="fa-solid fa-check-circle"></i> WhatsApp Notifications</li>
+                <li class="pricing-feature-item"><i class="fa-solid fa-check-circle"></i> QR Visitor Entry</li>
+                <li class="pricing-feature-item"><i class="fa-solid fa-check-circle"></i> CSV & PDF Export</li>
+                <li class="pricing-feature-item"><i class="fa-solid fa-check-circle"></i> Priority Support</li>
+                <li class="pricing-feature-item disabled"><i class="fa-solid fa-xmark-circle"></i> Custom Domain</li>
+              </ul>
+              <button class="pricing-cta pricing-cta-filled" onclick="scrollToSection('register')">Start Free Trial</button>
+            </div>
+            <div class="pricing-card">
+              <div class="pricing-plan-name">Enterprise</div>
+              <div class="pricing-price">
+                <span class="pricing-currency">₹</span>
+                <span class="pricing-amount">5,999</span>
+              </div>
+              <div class="pricing-period">per month · unlimited flats</div>
+              <div class="pricing-desc">For large townships and multiple societies</div>
+              <div class="pricing-divider"></div>
+              <ul class="pricing-features">
+                <li class="pricing-feature-item"><i class="fa-solid fa-check-circle"></i> Everything in Professional</li>
+                <li class="pricing-feature-item"><i class="fa-solid fa-check-circle"></i> Custom Domain</li>
+                <li class="pricing-feature-item"><i class="fa-solid fa-check-circle"></i> Multi-Tower Support</li>
+                <li class="pricing-feature-item"><i class="fa-solid fa-check-circle"></i> Custom Integrations</li>
+                <li class="pricing-feature-item"><i class="fa-solid fa-check-circle"></i> Dedicated Account Manager</li>
+                <li class="pricing-feature-item"><i class="fa-solid fa-check-circle"></i> SLA Guarantee</li>
+                <li class="pricing-feature-item"><i class="fa-solid fa-check-circle"></i> On-site Training</li>
+              </ul>
+              <button class="pricing-cta pricing-cta-outline" onclick="scrollToSection('register')">Contact Sales</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TESTIMONIALS -->
+    <section>
+      <div class="testimonials-section">
+        <div class="testimonials-container">
+          <div class="section-header">
+            <div class="section-label">Testimonials</div>
+            <h2 class="section-title">Loved by Society Committees</h2>
+          </div>
+          <div class="testimonials-grid">
+            <div class="testimonial-card">
+              <div class="testimonial-stars">★★★★★</div>
+              <div class="testimonial-text">"SocietyOS transformed how we manage Greenwood Heights. Visitor management alone saved us so many headaches. The billing module is excellent!"</div>
+              <div class="testimonial-author">
+                <div class="testimonial-avatar" style="background:linear-gradient(135deg,#6366f1,#4338ca)">RS</div>
+                <div>
+                  <div class="testimonial-name">Rajesh Sharma</div>
+                  <div class="testimonial-role">Secretary, Greenwood Heights CHS · Navi Mumbai</div>
+                </div>
+              </div>
+            </div>
+            <div class="testimonial-card">
+              <div class="testimonial-stars">★★★★★</div>
+              <div class="testimonial-text">"Before SocietyOS, we had registers everywhere. Now everything is digital. Residents love the app, guards love the visitor panel. Truly game-changing."</div>
+              <div class="testimonial-author">
+                <div class="testimonial-avatar" style="background:linear-gradient(135deg,#22c55e,#15803d)">AK</div>
+                <div>
+                  <div class="testimonial-name">Anand Kulkarni</div>
+                  <div class="testimonial-role">Chairman, Sunrise Valley Apts · Pune</div>
+                </div>
+              </div>
+            </div>
+            <div class="testimonial-card">
+              <div class="testimonial-stars">★★★★☆</div>
+              <div class="testimonial-text">"The complaint tracking and notice board features are exactly what our 200-flat society needed. Setup was done in one day. Highly recommend!"</div>
+              <div class="testimonial-author">
+                <div class="testimonial-avatar" style="background:linear-gradient(135deg,#f97316,#c2410c)">SR</div>
+                <div>
+                  <div class="testimonial-name">Suresh Reddy</div>
+                  <div class="testimonial-role">Treasurer, Park View Residency · Bengaluru</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- CTA -->
+    <div class="cta-section">
+      <div class="cta-container">
+        <h2 class="cta-title">Ready to Transform Your Society?</h2>
+        <p class="cta-subtitle">Join 500+ societies that have already made the switch to smarter management. Start your 30-day free trial — no credit card needed.</p>
+        <div class="cta-actions">
+          <button class="hero-btn-primary" onclick="scrollToSection('register')">
+            <i class="fa-solid fa-rocket"></i> Register Your Society
+          </button>
+          <button class="hero-btn-secondary" onclick="renderLogin()">
+            <i class="fa-solid fa-sign-in-alt"></i> Already have an account? Sign In
+          </button>
+        </div>
+        <div class="cta-note"><i class="fa-solid fa-shield-check"></i> 30-day free trial · No credit card required · Cancel anytime</div>
+      </div>
+    </div>
+
+    <!-- FOOTER -->
+    <footer class="landing-footer">
+      <div class="landing-footer-grid">
+        <div class="footer-brand">
+          <div class="footer-brand-logo">
+            <div class="footer-brand-icon"><i class="fa-solid fa-building-shield"></i></div>
+            <div class="footer-brand-name">SocietyOS</div>
+          </div>
+          <p class="footer-brand-desc">The all-in-one society management platform for modern Indian residential communities.</p>
+          <div class="footer-social">
+            <div class="footer-social-btn"><i class="fab fa-twitter"></i></div>
+            <div class="footer-social-btn"><i class="fab fa-linkedin"></i></div>
+            <div class="footer-social-btn"><i class="fab fa-instagram"></i></div>
+            <div class="footer-social-btn"><i class="fab fa-whatsapp"></i></div>
+          </div>
+        </div>
+        <div>
+          <div class="footer-col-title">Product</div>
+          <ul class="footer-links">
+            <li><a onclick="scrollToSection('features')">Features</a></li>
+            <li><a onclick="scrollToSection('pricing')">Pricing</a></li>
+            <li><a onclick="scrollToSection('how-it-works')">How it Works</a></li>
+            <li><a onclick="renderLogin()">Login</a></li>
+          </ul>
+        </div>
+        <div>
+          <div class="footer-col-title">Company</div>
+          <ul class="footer-links">
+            <li><a>About Us</a></li>
+            <li><a>Blog</a></li>
+            <li><a>Careers</a></li>
+            <li><a>Contact</a></li>
+          </ul>
+        </div>
+        <div>
+          <div class="footer-col-title">Support</div>
+          <ul class="footer-links">
+            <li><a>Help Center</a></li>
+            <li><a>Documentation</a></li>
+            <li><a>Status Page</a></li>
+            <li><a>WhatsApp Support</a></li>
+          </ul>
+        </div>
+      </div>
+      <div class="footer-divider"></div>
+      <div class="footer-bottom">
+        <div>© 2025 SocietyOS. All rights reserved. Made with ❤️ in India.</div>
+        <div class="footer-bottom-right">
+          <a>Privacy Policy</a>
+          <a>Terms of Service</a>
+          <a>Cookie Policy</a>
+        </div>
+      </div>
+    </footer>
+
+  </div>
+  <div id="toast-container"></div>`;
+
+  // Scroll listener for nav shadow
+  window.addEventListener('scroll', () => {
+    const nav = el('landing-nav');
+    if (nav) nav.classList.toggle('scrolled', window.scrollY > 20);
+  });
+}
+
+function scrollToSection(id) {
+  const section = document.getElementById(id);
+  if (section) section.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+async function submitSocietyRegistration(e) {
+  e.preventDefault();
+  const btn = el('reg-submit-btn');
+  btn.disabled = true;
+  btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Submitting...';
+
+  const body = {
+    societyName: el('reg-society-name').value.trim(),
+    address: el('reg-address').value.trim(),
+    city: el('reg-city').value.trim(),
+    state: el('reg-state').value.trim(),
+    towers: el('reg-towers').value,
+    totalFlats: el('reg-flats').value,
+    contactName: el('reg-contact-name').value.trim(),
+    contactEmail: el('reg-email').value.trim(),
+    contactPhone: el('reg-phone').value.trim(),
+    gst: el('reg-gst').value.trim(),
+    pan: el('reg-pan').value.trim(),
+    message: el('reg-message').value.trim()
+  };
+
+  if (!/^\d{10}$/.test(body.contactPhone)) {
+    Toast.error('Invalid Phone', 'Please enter a valid 10-digit mobile number');
+    btn.disabled = false;
+    btn.innerHTML = '<i class="fa-solid fa-paper-plane"></i> Submit Registration';
+    return;
+  }
+
+  try {
+    const res = await API.post('/superadmin/registrations', body);
+    // Show success state
+    el('register-form-body').innerHTML = `
+      <div class="register-success">
+        <div class="register-success-icon"><i class="fa-solid fa-circle-check"></i></div>
+        <h3>Registration Submitted!</h3>
+        <p>Thank you, <strong>${body.contactName}</strong>. Your society registration has been received.</p>
+        <p>Our team will verify your details within <strong>24-48 hours</strong> and contact you at <strong>${body.contactEmail}</strong>.</p>
+        <div class="register-ref">${res.id}</div>
+        <p style="font-size:12px;color:var(--gray-400)">Save this Reference ID for tracking</p>
+        <button class="hero-btn-primary" onclick="scrollToSection('hero')" style="margin-top:8px">
+          <i class="fa-solid fa-arrow-left"></i> Back to Home
+        </button>
+      </div>`;
+    Toast.success('Registration Submitted!', 'We will contact you within 24 hours.');
+    // Animate the steps
+    const steps = document.querySelectorAll('.register-step-item');
+    steps.forEach((s, i) => {
+      setTimeout(() => s.classList.add('active-step'), i * 180);
+    });
+  } catch (err) {
+    Toast.error('Submission Failed', err.message);
+    btn.disabled = false;
+    btn.innerHTML = '<i class="fa-solid fa-paper-plane"></i> Submit Registration';
+  }
+}
+
+// ============================================================
+// SUPER ADMIN APP
+// ============================================================
+
+function renderSuperAdminApp() {
+  document.title = 'Super Admin — SocietyOS';
+  State.saPage = State.saPage || 'sa-dashboard';
+
+  document.body.innerHTML = `
+    <div class="superadmin-layout">
+      <aside class="sa-sidebar" id="sa-sidebar">
+        <div class="sa-sidebar-brand">
+          <div class="sa-brand-row">
+            <div class="sa-brand-icon"><i class="fa-solid fa-building-shield"></i></div>
+            <div class="sa-brand-name">SocietyOS</div>
+          </div>
+          <div class="sa-role-pill"><i class="fa-solid fa-crown"></i> Super Admin</div>
+        </div>
+        <nav class="sa-nav">
+          <div class="sa-nav-section-label">Overview</div>
+          <div class="sa-nav-item ${State.saPage==='sa-dashboard'?'active':''}" onclick="saNavigate('sa-dashboard')">
+            <i class="fa-solid fa-chart-pie"></i> Dashboard
+          </div>
+          <div class="sa-nav-section-label" style="margin-top:8px">Societies</div>
+          <div class="sa-nav-item ${State.saPage==='sa-registrations'?'active':''}" onclick="saNavigate('sa-registrations')">
+            <i class="fa-solid fa-inbox"></i> Registrations
+            <span class="sa-nav-badge" id="sa-badge-regs">—</span>
+          </div>
+          <div class="sa-nav-item ${State.saPage==='sa-societies'?'active':''}" onclick="saNavigate('sa-societies')">
+            <i class="fa-solid fa-building"></i> All Societies
+          </div>
+          <div class="sa-nav-item ${State.saPage==='sa-add-society'?'active':''}" onclick="saNavigate('sa-add-society')">
+            <i class="fa-solid fa-plus-circle"></i> Add Society
+          </div>
+          <div class="sa-nav-section-label" style="margin-top:8px">Administration</div>
+          <div class="sa-nav-item ${State.saPage==='sa-admins'?'active':''}" onclick="saNavigate('sa-admins')">
+            <i class="fa-solid fa-users-gear"></i> Society Admins
+          </div>
+        </nav>
+        <div class="sa-sidebar-footer">
+          <div class="sa-user-card" onclick="doLogout()">
+            <div class="sa-user-avatar">${initials(State.user.name)}</div>
+            <div>
+              <div class="sa-user-name">${State.user.name}</div>
+              <div class="sa-user-role">Super Administrator</div>
+            </div>
+            <i class="fa-solid fa-arrow-right-from-bracket" style="margin-left:auto;color:var(--gray-600);font-size:13px"></i>
+          </div>
+        </div>
+      </aside>
+      <div class="sa-main">
+        <div class="sa-topbar">
+          <div>
+            <div class="sa-topbar-title" id="sa-topbar-title">Dashboard</div>
+            <div class="sa-topbar-subtitle">SocietyOS Management Console</div>
+          </div>
+          <div class="sa-topbar-right">
+            <button class="btn btn-sm btn-ghost" onclick="doLogout()">
+              <i class="fa-solid fa-right-from-bracket"></i> Sign Out
+            </button>
+          </div>
+        </div>
+        <div class="sa-page" id="sa-page-content">
+          <div class="skeleton skeleton-card" style="height:120px"></div>
+        </div>
+      </div>
+    </div>
+    <div id="toast-container"></div>
+    ${renderSAModals()}`;
+
+  saNavigate(State.saPage);
+  saLoadBadges();
+}
+
+async function saLoadBadges() {
+  try {
+    const stats = await API.get('/superadmin/stats');
+    const badge = el('sa-badge-regs');
+    if (badge) badge.textContent = (stats.newLeads + stats.underReview) || '0';
+  } catch {}
+}
+
+function saNavigate(page) {
+  State.saPage = page;
+  const titles = {
+    'sa-dashboard': 'Dashboard',
+    'sa-registrations': 'Society Registrations',
+    'sa-societies': 'All Societies',
+    'sa-add-society': 'Add New Society',
+    'sa-admins': 'Society Admins'
+  };
+  document.querySelectorAll('.sa-nav-item').forEach(n => n.classList.toggle('active', n.textContent.trim().startsWith(titles[page]?.substring(0,6) || '___')));
+  // Re-render sidebar active state
+  document.querySelectorAll('.sa-nav-item').forEach(n => {
+    const onclick = n.getAttribute('onclick');
+    if (onclick) n.classList.toggle('active', onclick.includes(page));
+  });
+  if (el('sa-topbar-title')) el('sa-topbar-title').textContent = titles[page] || page;
+  const pc = el('sa-page-content');
+  if (pc) pc.innerHTML = '<div class="skeleton skeleton-card" style="height:120px;margin-bottom:16px"></div><div class="skeleton skeleton-card" style="height:200px"></div>';
+
+  setTimeout(async () => {
+    switch(page) {
+      case 'sa-dashboard': await renderSADashboard(); break;
+      case 'sa-registrations': await renderSARegistrations(); break;
+      case 'sa-societies': await renderSASocieties(); break;
+      case 'sa-add-society': renderSAAddSociety(); break;
+      case 'sa-admins': await renderSAAdmins(); break;
+    }
+  }, 180);
+}
+
+async function renderSADashboard() {
+  try {
+    const stats = await API.get('/superadmin/stats');
+    const pc = el('sa-page-content');
+    pc.innerHTML = `
+      <div class="sa-stats-grid">
+        <div class="sa-stat-card">
+          <div class="sa-stat-icon feature-icon-indigo"><i class="fa-solid fa-building"></i></div>
+          <div>
+            <div class="sa-stat-value">${stats.totalSocieties}</div>
+            <div class="sa-stat-label">Total Societies</div>
+            <div class="sa-stat-sub">${stats.approved} approved · ${stats.pending} pending</div>
+          </div>
+        </div>
+        <div class="sa-stat-card">
+          <div class="sa-stat-icon feature-icon-orange"><i class="fa-solid fa-inbox"></i></div>
+          <div>
+            <div class="sa-stat-value">${stats.newLeads + stats.underReview}</div>
+            <div class="sa-stat-label">Pending Registrations</div>
+            <div class="sa-stat-sub">${stats.newLeads} new · ${stats.underReview} under review</div>
+          </div>
+        </div>
+        <div class="sa-stat-card">
+          <div class="sa-stat-icon feature-icon-green"><i class="fa-solid fa-users-gear"></i></div>
+          <div>
+            <div class="sa-stat-value">${stats.totalAdmins}</div>
+            <div class="sa-stat-label">Society Admins</div>
+            <div class="sa-stat-sub">Active admins across societies</div>
+          </div>
+        </div>
+        <div class="sa-stat-card">
+          <div class="sa-stat-icon feature-icon-purple"><i class="fa-solid fa-house-user"></i></div>
+          <div>
+            <div class="sa-stat-value">${stats.totalResidents}</div>
+            <div class="sa-stat-label">Total Residents</div>
+            <div class="sa-stat-sub">Across all societies</div>
+          </div>
+        </div>
+      </div>
+
+      <div style="display:grid;grid-template-columns:1.5fr 1fr;gap:20px;margin-bottom:20px">
+        <div class="sa-table-card">
+          <div class="sa-table-header">
+            <div class="sa-table-title"><i class="fa-solid fa-chart-line" style="color:var(--primary-500)"></i> Signup Trend (Last 6 Months)</div>
+          </div>
+          <div style="padding:20px"><div style="height:180px"><canvas id="sa-trend-chart"></canvas></div></div>
+        </div>
+        <div class="sa-table-card">
+          <div class="sa-table-header">
+            <div class="sa-table-title"><i class="fa-solid fa-chart-pie" style="color:var(--orange-500)"></i> Plan Distribution</div>
+          </div>
+          <div style="padding:20px"><div style="height:180px"><canvas id="sa-plan-chart"></canvas></div></div>
+        </div>
+      </div>
+
+      <div class="sa-table-card">
+        <div class="sa-table-header">
+          <div class="sa-table-title"><i class="fa-solid fa-building" style="color:var(--primary-500)"></i> Recent Societies</div>
+          <button class="btn btn-sm btn-primary" onclick="saNavigate('sa-societies')">View All</button>
+        </div>
+        <div style="overflow-x:auto">
+          <table class="sa-table">
+            <thead><tr>
+              <th>Society</th><th>Code</th><th>City</th><th>Plan</th><th>Status</th><th>Created</th>
+            </tr></thead>
+            <tbody id="sa-dash-societies"></tbody>
+          </table>
+        </div>
+      </div>`;
+
+    // Fetch societies for table
+    const societies = await API.get('/superadmin/societies');
+    const tbody = el('sa-dash-societies');
+    if (tbody) {
+      tbody.innerHTML = societies.slice(0, 5).map(s => `
+        <tr>
+          <td><div class="society-name">${s.name}</div><div style="font-size:11px;color:var(--gray-400)">${s.contactEmail}</div></td>
+          <td><span class="society-code">${s.code}</span></td>
+          <td>${s.city}, ${s.state}</td>
+          <td><span class="badge badge-${s.plan}">${s.plan}</span></td>
+          <td><span class="badge badge-${s.status}">${s.status}</span></td>
+          <td>${formatDate(s.createdAt)}</td>
+        </tr>`).join('');
+    }
+
+    // Charts
+    setTimeout(() => {
+      const trendCtx = el('sa-trend-chart');
+      if (trendCtx && stats.trend) {
+        new Chart(trendCtx, {
+          type: 'bar',
+          data: {
+            labels: stats.trend.map(t => t.month),
+            datasets: [{
+              data: stats.trend.map(t => t.count),
+              backgroundColor: 'rgba(99,102,241,0.7)',
+              borderRadius: 6
+            }]
+          },
+          options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { stepSize: 1 } } } }
+        });
+      }
+      const planCtx = el('sa-plan-chart');
+      if (planCtx && stats.planDist) {
+        new Chart(planCtx, {
+          type: 'doughnut',
+          data: {
+            labels: stats.planDist.map(p => p.plan.charAt(0).toUpperCase() + p.plan.slice(1)),
+            datasets: [{ data: stats.planDist.map(p => p.count), backgroundColor: ['#d1d5db','#818cf8','#fed7aa'], borderWidth: 0 }]
+          },
+          options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { font: { size: 11 } } } } }
+        });
+      }
+    }, 100);
+
+  } catch (err) { showError('Failed to load Super Admin dashboard'); }
+}
+
+async function renderSARegistrations() {
+  try {
+    const regs = await API.get('/superadmin/registrations');
+    const pc = el('sa-page-content');
+
+    const statusTabs = ['all', 'new', 'under_review', 'approved', 'rejected'];
+    let activeTab = State.saRegTab || 'all';
+
+    const renderRegTable = (filter) => {
+      State.saRegTab = filter;
+      const filtered = filter === 'all' ? regs : regs.filter(r => r.status === filter);
+      return filtered.length === 0 ?
+        `<div class="empty-state" style="padding:48px">${emptyState('fa-inbox', 'No registrations', 'No society registrations found for this filter.')}</div>` :
+        `<div style="overflow-x:auto"><table class="sa-table">
+          <thead><tr><th>Society</th><th>Contact</th><th>City</th><th>Flats</th><th>Status</th><th>Submitted</th><th>Actions</th></tr></thead>
+          <tbody>${filtered.map(r => `
+            <tr>
+              <td><div class="society-name">${r.societyName}</div><div style="font-size:11px;color:var(--gray-400)">${r.message ? r.message.substring(0,50) + '…' : '—'}</div></td>
+              <td><div style="font-weight:600;font-size:13px">${r.contactName}</div><div style="font-size:11px;color:var(--gray-400)">${r.contactEmail}</div><div style="font-size:11px;color:var(--gray-400)">${r.contactPhone}</div></td>
+              <td>${r.city}${r.state ? ', ' + r.state : ''}</td>
+              <td>${r.totalFlats} flats · ${r.towers} tower${r.towers>1?'s':''}</td>
+              <td><span class="badge badge-${r.status}">${r.status.replace('_',' ')}</span></td>
+              <td>${timeAgo(r.createdAt)}</td>
+              <td>
+                <div class="sa-action-btns">
+                  ${r.status === 'new' ? `<button class="sa-icon-btn success" title="Mark Under Review" onclick="saUpdateReg('${r.id}','under_review')"><i class="fa-solid fa-eye"></i></button>` : ''}
+                  ${r.status === 'under_review' ? `<button class="sa-icon-btn success" title="Approve & Create Society" onclick="saApproveRegistration('${r.id}','${r.societyName}','${r.city}','${r.state||''}','${r.contactEmail}','${r.contactName}','${r.contactPhone}')"><i class="fa-solid fa-check"></i></button>` : ''}
+                  ${r.status !== 'rejected' && r.status !== 'approved' ? `<button class="sa-icon-btn danger" title="Reject" onclick="saUpdateReg('${r.id}','rejected')"><i class="fa-solid fa-ban"></i></button>` : ''}
+                  <button class="sa-icon-btn" title="View Details" onclick="saViewReg('${r.id}')"><i class="fa-solid fa-eye"></i></button>
+                </div>
+              </td>
+            </tr>`).join('')}</tbody>
+        </table></div>`;
+    };
+
+    pc.innerHTML = `
+      <div class="sa-table-card">
+        <div class="sa-table-header">
+          <div class="sa-table-title"><i class="fa-solid fa-inbox" style="color:var(--primary-500)"></i> Society Registration Leads</div>
+          <div style="font-size:13px;color:var(--gray-400)">${regs.length} total registrations</div>
+        </div>
+        <div style="padding:12px 16px;border-bottom:1px solid var(--gray-100);display:flex;gap:6px;flex-wrap:wrap">
+          ${statusTabs.map(t => `
+            <button class="btn btn-sm ${activeTab===t?'btn-primary':'btn-ghost'}" id="reg-tab-${t}" onclick="saFilterRegs('${t}')">
+              ${t === 'all' ? 'All' : t.replace('_',' ')} ${t==='all'?regs.length:regs.filter(r=>r.status===t).length?`(${regs.filter(r=>r.status===t).length})`:''}
+            </button>`).join('')}
+        </div>
+        <div id="reg-table-body">${renderRegTable(activeTab)}</div>
+      </div>`;
+
+    window._saRegs = regs;
+    window._saRenderRegTable = renderRegTable;
+
+  } catch (err) { showError('Failed to load registrations'); }
+}
+
+function saFilterRegs(tab) {
+  State.saRegTab = tab;
+  const filtered = tab === 'all' ? window._saRegs : window._saRegs.filter(r => r.status === tab);
+  document.querySelectorAll('[id^="reg-tab-"]').forEach(b => b.classList.remove('btn-primary'));
+  document.querySelectorAll('[id^="reg-tab-"]').forEach(b => b.classList.add('btn-ghost'));
+  const activeBtn = el('reg-tab-' + tab);
+  if (activeBtn) { activeBtn.classList.remove('btn-ghost'); activeBtn.classList.add('btn-primary'); }
+  const tbody = el('reg-table-body');
+  if (tbody) tbody.innerHTML = window._saRenderRegTable(tab);
+}
+
+async function saUpdateReg(id, status) {
+  try {
+    await API.put(`/superadmin/registrations/${id}`, { status, reviewedBy: State.user.id });
+    Toast.success('Updated', `Registration status → ${status.replace('_', ' ')}`);
+    await renderSARegistrations();
+    saLoadBadges();
+  } catch (err) { Toast.error('Error', err.message); }
+}
+
+function saApproveRegistration(id, name, city, state, email, contactName, phone) {
+  // Pre-fill the Add Society form with registration data
+  State.saAddSocietyPrefill = { registrationId: id, name, city, state, contactEmail: email, contactName, contactPhone: phone };
+  saNavigate('sa-add-society');
+}
+
+function saViewReg(id) {
+  const reg = window._saRegs?.find(r => r.id === id);
+  if (!reg) return;
+  const overlay = document.createElement('div');
+  overlay.className = 'modal-overlay open';
+  overlay.id = 'reg-view-modal';
+  overlay.innerHTML = `
+    <div class="modal">
+      <div class="modal-header">
+        <span class="modal-title">Registration Details — ${reg.societyName}</span>
+        <button class="modal-close" onclick="Modal.close('reg-view-modal')"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="modal-body">
+        <div class="society-detail-grid">
+          <div class="society-detail-item"><label>Society Name</label><span>${reg.societyName}</span></div>
+          <div class="society-detail-item"><label>Status</label><span class="badge badge-${reg.status}">${reg.status.replace('_',' ')}</span></div>
+          <div class="society-detail-item"><label>City / State</label><span>${reg.city}${reg.state?', '+reg.state:''}</span></div>
+          <div class="society-detail-item"><label>Pincode</label><span>${reg.pincode || '—'}</span></div>
+          <div class="society-detail-item"><label>Towers</label><span>${reg.towers}</span></div>
+          <div class="society-detail-item"><label>Total Flats</label><span>${reg.totalFlats}</span></div>
+          <div class="society-detail-item"><label>Contact Name</label><span>${reg.contactName}</span></div>
+          <div class="society-detail-item"><label>Phone</label><span>${reg.contactPhone}</span></div>
+          <div class="society-detail-item"><label>Email</label><span>${reg.contactEmail}</span></div>
+          <div class="society-detail-item"><label>Submitted</label><span>${formatDateTime(reg.createdAt)}</span></div>
+          ${reg.gst ? `<div class="society-detail-item"><label>GST</label><span>${reg.gst}</span></div>` : ''}
+          ${reg.pan ? `<div class="society-detail-item"><label>PAN</label><span>${reg.pan}</span></div>` : ''}
+        </div>
+        ${reg.message ? `<div style="background:var(--gray-50);border-radius:var(--radius-md);padding:12px 16px;font-size:13px;color:var(--gray-600);border:1px solid var(--gray-200)"><strong>Message:</strong> ${reg.message}</div>` : ''}
+      </div>
+      <div class="modal-footer">
+        ${reg.status === 'new' ? `<button class="btn btn-warning" onclick="saUpdateReg('${reg.id}','under_review');Modal.close('reg-view-modal')">Mark Under Review</button>` : ''}
+        ${reg.status === 'under_review' ? `<button class="btn btn-success" onclick="saApproveRegistration('${reg.id}','${reg.societyName}','${reg.city}','${reg.state||''}','${reg.contactEmail}','${reg.contactName}','${reg.contactPhone}');Modal.close('reg-view-modal')">Approve & Create Society</button>` : ''}
+        ${reg.status !== 'rejected' && reg.status !== 'approved' ? `<button class="btn btn-danger" onclick="saUpdateReg('${reg.id}','rejected');Modal.close('reg-view-modal')">Reject</button>` : ''}
+        <button class="btn btn-ghost" onclick="Modal.close('reg-view-modal')">Close</button>
+      </div>
+    </div>`;
+  document.body.appendChild(overlay);
+  overlay.addEventListener('click', e => { if (e.target === overlay) Modal.close('reg-view-modal'); });
+}
+
+async function renderSASocieties() {
+  try {
+    const societies = await API.get('/superadmin/societies');
+    const pc = el('sa-page-content');
+    pc.innerHTML = `
+      <div class="sa-table-card">
+        <div class="sa-table-header">
+          <div class="sa-table-title"><i class="fa-solid fa-building" style="color:var(--primary-500)"></i> All Societies</div>
+          <button class="btn btn-sm btn-primary" onclick="saNavigate('sa-add-society')"><i class="fa-solid fa-plus"></i> Add Society</button>
+        </div>
+        <div style="overflow-x:auto">
+          <table class="sa-table">
+            <thead><tr>
+              <th>Society</th><th>Code</th><th>Location</th><th>Flats</th><th>Plan</th><th>Status</th><th>Admin</th><th>Actions</th>
+            </tr></thead>
+            <tbody>
+              ${societies.map(s => `
+                <tr>
+                  <td>
+                    <div class="society-name">${s.name}</div>
+                    <div style="font-size:11px;color:var(--gray-400)">${s.contactEmail}</div>
+                  </td>
+                  <td><span class="society-code">${s.code}</span></td>
+                  <td>${s.city}${s.state ? ', ' + s.state : ''}</td>
+                  <td>${s.totalFlats} / ${s.towers} tower${s.towers>1?'s':''}</td>
+                  <td><span class="badge badge-${s.plan}">${s.plan}</span></td>
+                  <td><span class="badge badge-${s.status}">${s.status}</span></td>
+                  <td>${s.adminId ? '<span style="color:var(--green-600);font-size:12px"><i class="fa-solid fa-check-circle"></i> Assigned</span>' : '<span style="color:var(--orange-500);font-size:12px"><i class="fa-solid fa-circle-exclamation"></i> None</span>'}</td>
+                  <td>
+                    <div class="sa-action-btns">
+                      <button class="sa-icon-btn" title="View & Manage" onclick="saViewSociety('${s.id}')"><i class="fa-solid fa-eye"></i></button>
+                      ${s.status !== 'approved' ? `<button class="sa-icon-btn success" title="Approve" onclick="saApproveSociety('${s.id}')"><i class="fa-solid fa-check"></i></button>` : ''}
+                      ${!s.adminId ? `<button class="sa-icon-btn" title="Create Admin" onclick="saCreateAdmin('${s.id}','${s.name.replace(/'/g,"\\'")}')"><i class="fa-solid fa-user-plus"></i></button>` : ''}
+                      ${s.status !== 'suspended' ? `<button class="sa-icon-btn danger" title="Suspend" onclick="saSuspendSociety('${s.id}')"><i class="fa-solid fa-ban"></i></button>` : ''}
+                      <button class="sa-icon-btn danger" title="Delete" onclick="saDeleteSociety('${s.id}','${s.name.replace(/'/g,"\\'")}')"><i class="fa-solid fa-trash"></i></button>
+                    </div>
+                  </td>
+                </tr>`).join('')}
+            </tbody>
+          </table>
+        </div>
+      </div>`;
+  } catch (err) { showError('Failed to load societies'); }
+}
+
+async function saViewSociety(id) {
+  try {
+    const s = await API.get(`/superadmin/societies/${id}`);
+    const overlay = document.createElement('div');
+    overlay.className = 'modal-overlay open';
+    overlay.id = 'society-view-modal';
+    overlay.innerHTML = `
+      <div class="modal">
+        <div class="modal-header">
+          <span class="modal-title">${s.name}</span>
+          <button class="modal-close" onclick="Modal.close('society-view-modal')"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <div class="modal-body">
+          <div class="society-code-display">
+            <label>Society Code</label>
+            <div class="code-value">${s.code}</div>
+          </div>
+          ${s.inviteLink ? `<div class="invite-link-box"><i class="fa-solid fa-link" style="color:var(--primary-500);flex-shrink:0"></i> ${s.inviteLink}</div>` : ''}
+          <div class="society-detail-grid" style="margin-top:16px">
+            <div class="society-detail-item"><label>Name</label><span>${s.name}</span></div>
+            <div class="society-detail-item"><label>Status</label><span class="badge badge-${s.status}">${s.status}</span></div>
+            <div class="society-detail-item"><label>City</label><span>${s.city}</span></div>
+            <div class="society-detail-item"><label>State</label><span>${s.state || '—'}</span></div>
+            <div class="society-detail-item"><label>Towers</label><span>${s.towers}</span></div>
+            <div class="society-detail-item"><label>Total Flats</label><span>${s.totalFlats}</span></div>
+            <div class="society-detail-item"><label>Plan</label><span class="badge badge-${s.plan}">${s.plan}</span></div>
+            <div class="society-detail-item"><label>Residents</label><span>${s.userCount || 0}</span></div>
+            <div class="society-detail-item"><label>Contact</label><span>${s.contactName}</span></div>
+            <div class="society-detail-item"><label>Phone</label><span>${s.contactPhone || '—'}</span></div>
+            <div class="society-detail-item"><label>Email</label><span>${s.contactEmail}</span></div>
+            <div class="society-detail-item"><label>Created</label><span>${formatDate(s.createdAt)}</span></div>
+            ${s.gst ? `<div class="society-detail-item"><label>GST</label><span>${s.gst}</span></div>` : ''}
+            ${s.pan ? `<div class="society-detail-item"><label>PAN</label><span>${s.pan}</span></div>` : ''}
+          </div>
+          ${s.admin ? `
+            <div style="margin-top:16px;padding:14px 16px;background:var(--green-50);border:1px solid var(--green-200);border-radius:var(--radius-md)">
+              <div style="font-size:12px;font-weight:700;color:var(--green-700);margin-bottom:6px"><i class="fa-solid fa-user-shield"></i> Society Admin Assigned</div>
+              <div style="font-size:13px;color:var(--gray-700)">${s.admin.name} · ${s.admin.email} · ${s.admin.phone}</div>
+            </div>` : `
+            <div style="margin-top:16px;padding:14px 16px;background:var(--orange-50);border:1px solid var(--orange-200);border-radius:var(--radius-md)">
+              <div style="font-size:13px;color:var(--orange-700)"><i class="fa-solid fa-circle-exclamation"></i> No admin assigned yet.</div>
+            </div>`}
+        </div>
+        <div class="modal-footer">
+          ${s.status !== 'approved' ? `<button class="btn btn-success" onclick="saApproveSociety('${s.id}');Modal.close('society-view-modal')"><i class="fa-solid fa-check"></i> Approve</button>` : ''}
+          ${!s.adminId ? `<button class="btn btn-primary" onclick="saCreateAdmin('${s.id}','${s.name.replace(/'/g,"\\'")}');Modal.close('society-view-modal')"><i class="fa-solid fa-user-plus"></i> Create Admin</button>` : ''}
+          <button class="btn btn-ghost" onclick="Modal.close('society-view-modal')">Close</button>
+        </div>
+      </div>`;
+    document.body.appendChild(overlay);
+    overlay.addEventListener('click', e => { if (e.target === overlay) Modal.close('society-view-modal'); });
+  } catch (err) { Toast.error('Error', err.message); }
+}
+
+async function saApproveSociety(id) {
+  try {
+    await API.post(`/superadmin/societies/${id}/approve`, { approvedBy: State.user.id });
+    Toast.success('Approved!', 'Society has been approved and is now active');
+    await renderSASocieties();
+  } catch (err) { Toast.error('Error', err.message); }
+}
+
+async function saSuspendSociety(id) {
+  Modal.confirm('Suspend Society', 'This will prevent society users from logging in. Continue?', async () => {
+    try {
+      await API.post(`/superadmin/societies/${id}/suspend`, {});
+      Toast.warning('Suspended', 'Society has been suspended');
+      await renderSASocieties();
+    } catch (err) { Toast.error('Error', err.message); }
+  });
+}
+
+async function saDeleteSociety(id, name) {
+  Modal.confirm(`Delete "${name}"`, 'This permanently deletes the society and all associated data. This cannot be undone!', async () => {
+    try {
+      await API.delete(`/superadmin/societies/${id}`);
+      Toast.error('Deleted', `"${name}" has been permanently deleted`);
+      await renderSASocieties();
+    } catch (err) { Toast.error('Error', err.message); }
+  });
+}
+
+// ── SUPER ADMIN: ADD SOCIETY ────────────────────────────────
+let saAddStep = 1;
+const SA_TOTAL_STEPS = 3;
+
+function renderSAAddSociety() {
+  saAddStep = 1;
+  const prefill = State.saAddSocietyPrefill || {};
+  const pc = el('sa-page-content');
+  pc.innerHTML = `
+    <div class="sa-table-card">
+      <div class="sa-table-header">
+        <div class="sa-table-title"><i class="fa-solid fa-plus-circle" style="color:var(--primary-500)"></i> Add New Society</div>
+        <button class="btn btn-sm btn-ghost" onclick="saNavigate('sa-societies')"><i class="fa-solid fa-arrow-left"></i> Back</button>
+      </div>
+
+      <!-- STEPPER -->
+      <div class="add-society-stepper" id="add-soc-stepper">
+        <div class="stepper-step active" id="step-dot-1">
+          <div class="stepper-dot">1</div>
+          <div class="stepper-step-label">Society Details</div>
+          <div class="stepper-line"></div>
+        </div>
+        <div class="stepper-step" id="step-dot-2">
+          <div class="stepper-dot">2</div>
+          <div class="stepper-step-label">Approval & Code</div>
+          <div class="stepper-line"></div>
+        </div>
+        <div class="stepper-step" id="step-dot-3">
+          <div class="stepper-dot">3</div>
+          <div class="stepper-step-label">Create Admin</div>
+        </div>
+      </div>
+
+      <div id="add-soc-step-body" style="padding:28px 32px">
+        ${renderAddSocietyStep1(prefill)}
+      </div>
+    </div>`;
+  State.saAddSocietyPrefill = null; // Clear prefill after use
+}
+
+function renderAddSocietyStep1(prefill = {}) {
+  return `
+    <div style="max-width:680px">
+      <h3 style="font-family:var(--font-display);font-size:17px;font-weight:700;margin-bottom:20px;color:var(--gray-800)">
+        <i class="fa-solid fa-building" style="color:var(--primary-500)"></i> Society Information
+      </h3>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
+        <div class="form-group" style="grid-column:span 2">
+          <label class="form-label">Society Name <span style="color:var(--red-500)">*</span></label>
+          <input type="text" class="form-input" id="as-name" placeholder="e.g. Greenwood Heights CHS Ltd" value="${prefill.name || ''}" required>
+        </div>
+        <div class="form-group" style="grid-column:span 2">
+          <label class="form-label">Address</label>
+          <input type="text" class="form-input" id="as-address" placeholder="Street, Sector, Locality" value="${prefill.address || ''}">
+        </div>
+        <div class="form-group">
+          <label class="form-label">City <span style="color:var(--red-500)">*</span></label>
+          <input type="text" class="form-input" id="as-city" placeholder="e.g. Navi Mumbai" value="${prefill.city || ''}" required>
+        </div>
+        <div class="form-group">
+          <label class="form-label">State</label>
+          <input type="text" class="form-input" id="as-state" placeholder="e.g. Maharashtra" value="${prefill.state || ''}">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Pincode</label>
+          <input type="text" class="form-input" id="as-pincode" placeholder="e.g. 400001" value="${prefill.pincode || ''}">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Plan</label>
+          <select class="form-input" id="as-plan">
+            <option value="starter">Starter</option>
+            <option value="professional" selected>Professional</option>
+            <option value="enterprise">Enterprise</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">No. of Towers</label>
+          <input type="number" class="form-input" id="as-towers" value="${prefill.towers || 1}" min="1">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Total Flats</label>
+          <input type="number" class="form-input" id="as-flats" value="${prefill.totalFlats || 50}" min="1">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Contact Name</label>
+          <input type="text" class="form-input" id="as-cname" placeholder="Committee Member Name" value="${prefill.contactName || ''}">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Contact Email <span style="color:var(--red-500)">*</span></label>
+          <input type="email" class="form-input" id="as-cemail" placeholder="admin@society.com" value="${prefill.contactEmail || ''}" required>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Contact Phone</label>
+          <input type="tel" class="form-input" id="as-cphone" placeholder="10-digit mobile" value="${prefill.contactPhone || ''}">
+        </div>
+        <div class="form-group">
+          <label class="form-label">GST Number</label>
+          <input type="text" class="form-input" id="as-gst" placeholder="Optional" value="${prefill.gst || ''}">
+        </div>
+        <div class="form-group">
+          <label class="form-label">PAN Number</label>
+          <input type="text" class="form-input" id="as-pan" placeholder="Optional" value="${prefill.pan || ''}">
+        </div>
+      </div>
+      <div style="margin-top:24px;display:flex;justify-content:flex-end">
+        <button class="btn btn-primary" onclick="saAddSocietyNext()">
+          Next: Review & Approve <i class="fa-solid fa-arrow-right"></i>
+        </button>
+      </div>
+    </div>`;
+}
+
+async function saAddSocietyNext() {
+  const name = el('as-name')?.value.trim();
+  const city = el('as-city')?.value.trim();
+  const email = el('as-cemail')?.value.trim();
+  if (!name || !city || !email) { Toast.error('Validation', 'Society name, city and email are required'); return; }
+
+  // Create the society
+  const btn = event.target;
+  btn.disabled = true;
+  btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Creating...';
+
+  try {
+    const body = {
+      name, city,
+      address: el('as-address')?.value.trim(),
+      state: el('as-state')?.value.trim(),
+      pincode: el('as-pincode')?.value.trim(),
+      plan: el('as-plan')?.value,
+      towers: parseInt(el('as-towers')?.value) || 1,
+      totalFlats: parseInt(el('as-flats')?.value) || 50,
+      contactName: el('as-cname')?.value.trim(),
+      contactEmail: email,
+      contactPhone: el('as-cphone')?.value.trim(),
+      gst: el('as-gst')?.value.trim(),
+      pan: el('as-pan')?.value.trim()
+    };
+
+    const society = await API.post('/superadmin/societies', body);
+    State.saNewSociety = society;
+    saAddStep = 2;
+    saUpdateStepper();
+
+    el('add-soc-step-body').innerHTML = renderAddSocietyStep2(society);
+    Toast.success('Society Created!', `${society.name} — Code: ${society.code}`);
+  } catch (err) {
+    Toast.error('Error', err.message);
+    btn.disabled = false;
+    btn.innerHTML = 'Next: Review & Approve <i class="fa-solid fa-arrow-right"></i>';
+  }
+}
+
+function renderAddSocietyStep2(society) {
+  return `
+    <div style="max-width:600px">
+      <h3 style="font-family:var(--font-display);font-size:17px;font-weight:700;margin-bottom:20px;color:var(--gray-800)">
+        <i class="fa-solid fa-circle-check" style="color:var(--green-600)"></i> Society Created & Approved
+      </h3>
+      <div style="background:var(--green-50);border:1.5px solid var(--green-200);border-radius:var(--radius-lg);padding:16px;margin-bottom:20px;display:flex;align-items:center;gap:12px">
+        <i class="fa-solid fa-check-circle" style="color:var(--green-600);font-size:22px"></i>
+        <div>
+          <div style="font-weight:600;color:var(--green-800)">"${society.name}" has been created and verified</div>
+          <div style="font-size:12px;color:var(--green-700)">Status: ${society.status} · Plan: ${society.plan} · City: ${society.city}</div>
+        </div>
+      </div>
+
+      <div class="society-code-display">
+        <label>Unique Society Code</label>
+        <div class="code-value">${society.code}</div>
+      </div>
+
+      ${society.inviteLink ? `
+        <div style="margin-bottom:16px">
+          <label style="font-size:12px;font-weight:700;color:var(--gray-500);text-transform:uppercase;letter-spacing:0.06em;display:block;margin-bottom:6px">Invite Link</label>
+          <div class="invite-link-box">
+            <i class="fa-solid fa-link" style="color:var(--primary-500);flex-shrink:0"></i>
+            ${society.inviteLink}
+            <button class="btn btn-sm btn-ghost" style="margin-left:auto;flex-shrink:0" onclick="navigator.clipboard?.writeText('${society.inviteLink}');Toast.success('Copied!','Invite link copied to clipboard')">
+              <i class="fa-solid fa-copy"></i>
+            </button>
+          </div>
+        </div>` : ''}
+
+      <div class="society-detail-grid">
+        <div class="society-detail-item"><label>Society ID</label><span style="font-family:monospace">${society.id}</span></div>
+        <div class="society-detail-item"><label>Status</label><span class="badge badge-${society.status}">${society.status}</span></div>
+        <div class="society-detail-item"><label>Towers</label><span>${society.towers}</span></div>
+        <div class="society-detail-item"><label>Total Flats</label><span>${society.totalFlats}</span></div>
+      </div>
+
+      <div style="margin-top:24px;display:flex;gap:12px;justify-content:flex-end">
+        <button class="btn btn-ghost" onclick="saNavigate('sa-societies')">Skip Admin Creation</button>
+        <button class="btn btn-primary" onclick="saGoToStep3()">
+          <i class="fa-solid fa-user-plus"></i> Create Society Admin Login
+        </button>
+      </div>
+    </div>`;
+}
+
+function saGoToStep3() {
+  saAddStep = 3;
+  saUpdateStepper();
+  const society = State.saNewSociety;
+  el('add-soc-step-body').innerHTML = renderAddSocietyStep3(society);
+}
+
+function renderAddSocietyStep3(society) {
+  return `
+    <div style="max-width:520px">
+      <h3 style="font-family:var(--font-display);font-size:17px;font-weight:700;margin-bottom:6px;color:var(--gray-800)">
+        <i class="fa-solid fa-user-shield" style="color:var(--primary-500)"></i> Create Society Admin Account
+      </h3>
+      <p style="font-size:13px;color:var(--gray-500);margin-bottom:20px">Creating admin login credentials for <strong>${society?.name}</strong></p>
+      <div style="display:flex;flex-direction:column;gap:14px">
+        <div class="form-group">
+          <label class="form-label">Admin Full Name <span style="color:var(--red-500)">*</span></label>
+          <input type="text" class="form-input" id="sa-admin-name" placeholder="e.g. Rajesh Sharma" value="${society?.contactName || ''}">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Admin Email <span style="color:var(--red-500)">*</span></label>
+          <input type="email" class="form-input" id="sa-admin-email" placeholder="admin@society.com" value="${society?.contactEmail || ''}">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Mobile Number <span style="color:var(--red-500)">*</span></label>
+          <input type="tel" class="form-input" id="sa-admin-phone" placeholder="10-digit mobile" value="${society?.contactPhone || ''}">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Password</label>
+          <input type="text" class="form-input" id="sa-admin-pass" placeholder="Default: admin@123" value="admin@123">
+          <div style="font-size:11px;color:var(--gray-400);margin-top:4px"><i class="fa-solid fa-info-circle"></i> Admin should change this on first login</div>
+        </div>
+      </div>
+      <div id="sa-admin-result"></div>
+      <div style="margin-top:24px;display:flex;gap:12px;justify-content:flex-end">
+        <button class="btn btn-ghost" onclick="saGoToStep3Back()"><i class="fa-solid fa-arrow-left"></i> Back</button>
+        <button class="btn btn-primary btn-lg" id="create-admin-btn" onclick="saCreateSocietyAdmin()">
+          <i class="fa-solid fa-user-plus"></i> Create Admin & Share Access
+        </button>
+      </div>
+    </div>`;
+}
+
+function saGoToStep3Back() {
+  saAddStep = 2;
+  saUpdateStepper();
+  el('add-soc-step-body').innerHTML = renderAddSocietyStep2(State.saNewSociety);
+}
+
+async function saCreateSocietyAdmin() {
+  const name = el('sa-admin-name')?.value.trim();
+  const email = el('sa-admin-email')?.value.trim();
+  const phone = el('sa-admin-phone')?.value.trim();
+  const password = el('sa-admin-pass')?.value.trim() || 'admin@123';
+  if (!name || !email || !phone) { Toast.error('Validation', 'Name, email and phone are required'); return; }
+
+  const btn = el('create-admin-btn');
+  btn.disabled = true;
+  btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Creating...';
+
+  try {
+    const society = State.saNewSociety;
+    const res = await API.post(`/superadmin/societies/${society.id}/create-admin`, { name, email, phone, password });
+
+    el('sa-admin-result').innerHTML = `
+      <div style="margin-top:20px;background:var(--green-50);border:1.5px solid var(--green-200);border-radius:var(--radius-lg);padding:20px">
+        <div style="display:flex;align-items:center;gap:10px;margin-bottom:14px">
+          <i class="fa-solid fa-check-circle" style="color:var(--green-600);font-size:20px"></i>
+          <div style="font-weight:700;color:var(--green-800);font-size:15px">Admin Account Created Successfully!</div>
+        </div>
+        <div style="background:white;border-radius:var(--radius-md);padding:14px;border:1px solid var(--green-200)">
+          <div style="font-size:11px;font-weight:700;color:var(--gray-500);text-transform:uppercase;letter-spacing:0.06em;margin-bottom:10px">Login Credentials (Share with Admin)</div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+            <div><div style="font-size:11px;color:var(--gray-400)">Email</div><div style="font-size:13px;font-weight:600;color:var(--gray-700)">${res.loginCredentials.email}</div></div>
+            <div><div style="font-size:11px;color:var(--gray-400)">Password</div><div style="font-size:13px;font-weight:600;color:var(--gray-700)">${res.loginCredentials.password}</div></div>
+            <div><div style="font-size:11px;color:var(--gray-400)">Society Code</div><div style="font-size:13px;font-weight:700;color:var(--primary-700);font-family:monospace">${res.society.code}</div></div>
+            <div><div style="font-size:11px;color:var(--gray-400)">Society</div><div style="font-size:13px;font-weight:600;color:var(--gray-700)">${res.society.name}</div></div>
+          </div>
+        </div>
+        <div style="display:flex;gap:10px;margin-top:14px">
+          <button class="btn btn-ghost btn-sm" onclick="navigator.clipboard?.writeText('Email: ${res.loginCredentials.email}\\nPassword: ${res.loginCredentials.password}\\nSociety Code: ${res.society.code}');Toast.success('Copied!','Credentials copied to clipboard')">
+            <i class="fa-solid fa-copy"></i> Copy Credentials
+          </button>
+          <button class="btn btn-primary btn-sm" onclick="saNavigate('sa-societies')">
+            <i class="fa-solid fa-check"></i> Done — View All Societies
+          </button>
+        </div>
+      </div>`;
+
+    btn.style.display = 'none';
+    Toast.success('Done!', `Admin account created for ${name}. Access details generated.`);
+  } catch (err) {
+    Toast.error('Error', err.message);
+    btn.disabled = false;
+    btn.innerHTML = '<i class="fa-solid fa-user-plus"></i> Create Admin & Share Access';
+  }
+}
+
+function saUpdateStepper() {
+  for (let i = 1; i <= SA_TOTAL_STEPS; i++) {
+    const dot = el(`step-dot-${i}`);
+    if (!dot) continue;
+    dot.classList.remove('active', 'done');
+    if (i < saAddStep) dot.classList.add('done');
+    else if (i === saAddStep) dot.classList.add('active');
+  }
+}
+
+function saCreateAdmin(socId, socName) {
+  const overlay = document.createElement('div');
+  overlay.className = 'modal-overlay open';
+  overlay.id = 'create-admin-modal';
+  overlay.innerHTML = `
+    <div class="modal modal-sm">
+      <div class="modal-header">
+        <span class="modal-title"><i class="fa-solid fa-user-plus" style="color:var(--primary-500)"></i> Create Admin — ${socName}</span>
+        <button class="modal-close" onclick="Modal.close('create-admin-modal')"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group"><label class="form-label">Full Name *</label><input type="text" class="form-input" id="ca-name" placeholder="Admin name"></div>
+        <div class="form-group"><label class="form-label">Email *</label><input type="email" class="form-input" id="ca-email" placeholder="admin@society.com"></div>
+        <div class="form-group"><label class="form-label">Phone *</label><input type="tel" class="form-input" id="ca-phone" placeholder="10-digit mobile"></div>
+        <div class="form-group"><label class="form-label">Password</label><input type="text" class="form-input" id="ca-pass" value="admin@123"></div>
+        <div id="ca-result"></div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-primary" id="ca-btn" onclick="saCreateAdminSubmit('${socId}')"><i class="fa-solid fa-user-plus"></i> Create Admin</button>
+        <button class="btn btn-ghost" onclick="Modal.close('create-admin-modal')">Cancel</button>
+      </div>
+    </div>`;
+  document.body.appendChild(overlay);
+  overlay.addEventListener('click', e => { if (e.target === overlay) Modal.close('create-admin-modal'); });
+}
+
+async function saCreateAdminSubmit(socId) {
+  const name = el('ca-name')?.value.trim();
+  const email = el('ca-email')?.value.trim();
+  const phone = el('ca-phone')?.value.trim();
+  const password = el('ca-pass')?.value.trim() || 'admin@123';
+  if (!name || !email || !phone) { Toast.error('Validation', 'All fields required'); return; }
+  const btn = el('ca-btn');
+  btn.disabled = true;
+  btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i>';
+  try {
+    const res = await API.post(`/superadmin/societies/${socId}/create-admin`, { name, email, phone, password });
+    el('ca-result').innerHTML = `<div style="background:var(--green-50);border:1px solid var(--green-200);border-radius:var(--radius-md);padding:12px;margin-top:12px;font-size:13px;color:var(--green-800)"><i class="fa-solid fa-check-circle"></i> Admin created! Credentials: <strong>${email}</strong> / <strong>${password}</strong> · Code: <strong>${res.society.code}</strong></div>`;
+    Toast.success('Admin Created', `${name} can now login to ${res.society.name}`);
+    btn.innerHTML = 'Done';
+    setTimeout(() => { Modal.close('create-admin-modal'); renderSASocieties(); }, 2000);
+  } catch (err) {
+    Toast.error('Error', err.message);
+    btn.disabled = false;
+    btn.innerHTML = '<i class="fa-solid fa-user-plus"></i> Create Admin';
+  }
+}
+
+async function renderSAAdmins() {
+  try {
+    const admins = await API.get('/superadmin/admins');
+    const pc = el('sa-page-content');
+    pc.innerHTML = `
+      <div class="sa-table-card">
+        <div class="sa-table-header">
+          <div class="sa-table-title"><i class="fa-solid fa-users-gear" style="color:var(--primary-500)"></i> Society Administrators</div>
+          <div style="font-size:13px;color:var(--gray-400)">${admins.length} admins total</div>
+        </div>
+        <div style="overflow-x:auto">
+          <table class="sa-table">
+            <thead><tr>
+              <th>Admin</th><th>Phone</th><th>Society</th><th>Status</th><th>Created</th><th>Actions</th>
+            </tr></thead>
+            <tbody>
+              ${admins.length === 0 ? `<tr><td colspan="6" style="text-align:center;padding:40px;color:var(--gray-400)">No admins yet</td></tr>` :
+              admins.map(a => `
+                <tr>
+                  <td>
+                    <div style="display:flex;align-items:center;gap:10px">
+                      <div class="user-avatar" style="width:32px;height:32px;font-size:11px;flex-shrink:0">${initials(a.name)}</div>
+                      <div>
+                        <div style="font-weight:600;font-size:13px">${a.name}</div>
+                        <div style="font-size:11px;color:var(--gray-400)">${a.email}</div>
+                      </div>
+                    </div>
+                  </td>
+                  <td>${a.phone}</td>
+                  <td>${a.society ? `<div style="font-weight:600;font-size:13px">${a.society.name}</div><span class="society-code">${a.society.code}</span>` : '<span style="color:var(--gray-400)">—</span>'}</td>
+                  <td><span class="badge badge-${a.isActive ? 'approved' : 'suspended'}">${a.isActive ? 'Active' : 'Inactive'}</span></td>
+                  <td>${formatDate(a.createdAt)}</td>
+                  <td>
+                    <button class="sa-icon-btn ${a.isActive ? 'danger' : 'success'}" title="${a.isActive ? 'Deactivate' : 'Activate'}" onclick="saToggleAdmin('${a.id}')">
+                      <i class="fa-solid fa-${a.isActive ? 'ban' : 'check'}"></i>
+                    </button>
+                  </td>
+                </tr>`).join('')}
+            </tbody>
+          </table>
+        </div>
+      </div>`;
+  } catch (err) { showError('Failed to load admins'); }
+}
+
+async function saToggleAdmin(id) {
+  try {
+    const res = await API.put(`/superadmin/admins/${id}/toggle`, {});
+    Toast.info('Updated', `Admin is now ${res.isActive ? 'active' : 'inactive'}`);
+    await renderSAAdmins();
+  } catch (err) { Toast.error('Error', err.message); }
+}
+
+function renderSAModals() {
+  return ''; // Modals are created dynamically
 }
 
 // Keyboard shortcuts
